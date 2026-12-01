@@ -1,4 +1,4 @@
-# Стек
+## Стек
 
 - FastAPI
 - SQLAlchemy 2.0 + aiosqlite
