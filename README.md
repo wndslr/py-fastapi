@@ -19,7 +19,7 @@
 docker compose up --build
 ```
 
-Сервис будет доступен `http://localhost:8000`, документация `http://localhost:8000/docs`.
+Сервис будет доступен `http://localhost:8000`, swagger `http://localhost:8000/docs`.
 
 ## Запуск локально
 
