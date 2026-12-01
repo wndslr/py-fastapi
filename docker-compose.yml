@@ -1,0 +1,12 @@
+services:
+  api:
+    build: .
+    container_name: fastapi-crud
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./main.py:/code/main.py
+      - ./database.py:/code/database.py
+      - ./models.py:/code/models.py
+      - ./schemas.py:/code/schemas.py
+    restart: unless-stopped
