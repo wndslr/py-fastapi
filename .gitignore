@@ -6,4 +6,5 @@ venv/
 *.db
 .DS_Store
 app.db
-
+allure-report/
+allure-results/

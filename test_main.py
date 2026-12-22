@@ -1,3 +1,4 @@
+import allure
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
@@ -5,6 +6,8 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
 from database import Base, get_db
 import main
+
+pytestmark = allure.feature("Items API")
 
 TEST_DATABASE_URL = "sqlite+aiosqlite://"
 
@@ -38,31 +41,45 @@ async def client():
 
 
 # 1. GET /  (health)
+@allure.story("Health check")
+@allure.title("GET / возвращает статус ok")
 @pytest.mark.asyncio
 async def test_health(client):
-    resp = await client.get("/")
-    assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    with allure.step("Запрашиваем корневой эндпоинт"):
+        resp = await client.get("/")
+    with allure.step("Проверяем статус и тело ответа"):
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "ok"}
 
 
 # 2. POST /items (create)
+@allure.story("Создание item")
+@allure.title("POST /items создаёт запись с именем и описанием")
 @pytest.mark.asyncio
 async def test_create_item(client):
-    resp = await client.post("/items", json={"name": "Apple", "description": "Fruit"})
-    assert resp.status_code == 201
-    data = resp.json()
-    assert data["name"] == "Apple"
-    assert data["description"] == "Fruit"
-    assert "id" in data
+    with allure.step("Создаём item"):
+        resp = await client.post("/items", json={"name": "Apple", "description": "Fruit"})
+    with allure.step("Проверяем ответ"):
+        assert resp.status_code == 201
+        data = resp.json()
+        assert data["name"] == "Apple"
+        assert data["description"] == "Fruit"
+        assert "id" in data
 
 
+@allure.story("Создание item")
+@allure.title("POST /items без имени возвращает 422")
 @pytest.mark.asyncio
 async def test_create_item_requires_name(client):
-    resp = await client.post("/items", json={"description": "no name"})
-    assert resp.status_code == 422
+    with allure.step("Отправляем запрос без обязательного поля name"):
+        resp = await client.post("/items", json={"description": "no name"})
+    with allure.step("Проверяем, что валидация отклонила запрос"):
+        assert resp.status_code == 422
 
 
 # 3. GET /items (list)
+@allure.story("Список items")
+@allure.title("GET /items на пустой БД возвращает пустой список")
 @pytest.mark.asyncio
 async def test_list_items_empty(client):
     resp = await client.get("/items")
@@ -70,17 +87,23 @@ async def test_list_items_empty(client):
     assert resp.json() == []
 
 
+@allure.story("Список items")
+@allure.title("GET /items возвращает все созданные записи")
 @pytest.mark.asyncio
 async def test_list_items_after_create(client):
-    await client.post("/items", json={"name": "Apple"})
-    await client.post("/items", json={"name": "Banana"})
-    resp = await client.get("/items")
-    assert resp.status_code == 200
-    names = {item["name"] for item in resp.json()}
-    assert names == {"Apple", "Banana"}
+    with allure.step("Создаём два item"):
+        await client.post("/items", json={"name": "Apple"})
+        await client.post("/items", json={"name": "Banana"})
+    with allure.step("Запрашиваем список и проверяем содержимое"):
+        resp = await client.get("/items")
+        assert resp.status_code == 200
+        names = {item["name"] for item in resp.json()}
+        assert names == {"Apple", "Banana"}
 
 
 # 4. GET /items/{item_id} (get one)
+@allure.story("Получение item по id")
+@allure.title("GET /items/{id} возвращает существующий item")
 @pytest.mark.asyncio
 async def test_get_item(client):
     created = (await client.post("/items", json={"name": "Apple"})).json()
@@ -89,6 +112,8 @@ async def test_get_item(client):
     assert resp.json()["name"] == "Apple"
 
 
+@allure.story("Получение item по id")
+@allure.title("GET /items/{id} для несуществующего id возвращает 404")
 @pytest.mark.asyncio
 async def test_get_item_not_found(client):
     resp = await client.get("/items/999")
@@ -96,6 +121,8 @@ async def test_get_item_not_found(client):
 
 
 # 5. PUT /items/{item_id} (full update)
+@allure.story("Обновление item (PUT)")
+@allure.title("PUT /items/{id} полностью обновляет запись")
 @pytest.mark.asyncio
 async def test_update_item(client):
     created = (
@@ -110,6 +137,8 @@ async def test_update_item(client):
     assert data["description"] is None
 
 
+@allure.story("Обновление item (PUT)")
+@allure.title("PUT /items/{id} для несуществующего id возвращает 404")
 @pytest.mark.asyncio
 async def test_update_item_not_found(client):
     resp = await client.put("/items/999", json={"name": "Ghost"})
@@ -117,6 +146,8 @@ async def test_update_item_not_found(client):
 
 
 # 6. PATCH /items/{item_id} (partial update)
+@allure.story("Частичное обновление item (PATCH)")
+@allure.title("PATCH /items/{id} обновляет только переданные поля")
 @pytest.mark.asyncio
 async def test_patch_item_partial(client):
     created = (
@@ -131,6 +162,8 @@ async def test_patch_item_partial(client):
     assert data["description"] == "Tasty fruit"
 
 
+@allure.story("Частичное обновление item (PATCH)")
+@allure.title("PATCH /items/{id} для несуществующего id возвращает 404")
 @pytest.mark.asyncio
 async def test_patch_item_not_found(client):
     resp = await client.patch("/items/999", json={"name": "Ghost"})
@@ -138,6 +171,8 @@ async def test_patch_item_not_found(client):
 
 
 # 7. DELETE /items/{item_id} (delete one)
+@allure.story("Удаление одного item")
+@allure.title("DELETE /items/{id} удаляет запись")
 @pytest.mark.asyncio
 async def test_delete_item(client):
     created = (await client.post("/items", json={"name": "Apple"})).json()
@@ -147,6 +182,8 @@ async def test_delete_item(client):
     assert resp.status_code == 404
 
 
+@allure.story("Удаление одного item")
+@allure.title("DELETE /items/{id} для несуществующего id возвращает 404")
 @pytest.mark.asyncio
 async def test_delete_item_not_found(client):
     resp = await client.delete("/items/999")
@@ -154,6 +191,8 @@ async def test_delete_item_not_found(client):
 
 
 # 8. DELETE /items (delete all)
+@allure.story("Удаление всех items")
+@allure.title("DELETE /items удаляет все записи")
 @pytest.mark.asyncio
 async def test_delete_all_items(client):
     await client.post("/items", json={"name": "Apple"})
@@ -165,6 +204,8 @@ async def test_delete_all_items(client):
 
 
 # 9. GET /items/count
+@allure.story("Подсчёт items")
+@allure.title("GET /items/count возвращает актуальное количество")
 @pytest.mark.asyncio
 async def test_count_items(client):
     resp = await client.get("/items/count")
@@ -178,18 +219,24 @@ async def test_count_items(client):
 
 
 # 10. GET /items/search
+@allure.story("Поиск items")
+@allure.title("GET /items/search находит совпадения без учёта регистра")
 @pytest.mark.asyncio
 async def test_search_items(client):
-    await client.post("/items", json={"name": "Green Apple"})
-    await client.post("/items", json={"name": "Banana"})
-    await client.post("/items", json={"name": "Red Apple"})
+    with allure.step("Создаём три item"):
+        await client.post("/items", json={"name": "Green Apple"})
+        await client.post("/items", json={"name": "Banana"})
+        await client.post("/items", json={"name": "Red Apple"})
 
-    resp = await client.get("/items/search", params={"q": "apple"})
-    assert resp.status_code == 200
-    names = {item["name"] for item in resp.json()}
-    assert names == {"Green Apple", "Red Apple"}
+    with allure.step("Ищем по подстроке 'apple'"):
+        resp = await client.get("/items/search", params={"q": "apple"})
+        assert resp.status_code == 200
+        names = {item["name"] for item in resp.json()}
+        assert names == {"Green Apple", "Red Apple"}
 
 
+@allure.story("Поиск items")
+@allure.title("GET /items/search без параметра q возвращает 422")
 @pytest.mark.asyncio
 async def test_search_items_requires_query(client):
     resp = await client.get("/items/search")
@@ -197,6 +244,8 @@ async def test_search_items_requires_query(client):
 
 
 # Проверка на работу с БД, а не с памятью
+@allure.story("Персистентность данных")
+@allure.title("Данные сохраняются в БД между запросами")
 @pytest.mark.asyncio
 async def test_data_persists_across_requests(client):
     created = (await client.post("/items", json={"name": "Persistent"})).json()
