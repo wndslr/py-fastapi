@@ -30,7 +30,7 @@ uvicorn main:app --reload
 
 ## Тесты и Allure-отчёт
 
-Пакет `allure-pytest` уже в `requirements.txt` — он пишет результаты прогона
+Пакет `allure-pytest` уже в `requirements.txt`, он пишет результаты прогона
 в формате, который понимает Allure. Сам генератор HTML-отчёта (`allure`) —
 это отдельная консольная утилита (на Java), её нужно установить отдельно.
 
@@ -40,14 +40,11 @@ pytest
 ```
 
 Благодаря `addopts` в `pytest.ini` результаты автоматически попадут в
-`allure-results/` (папка переcоздаётся при каждом запуске).
+`allure-results/` (директория переcоздаётся при каждом запуске).
 
 Установка самой утилиты `allure`:
 
 ```bash
-# macOS
-brew install allure
-
 # Linux (через npm) или любой другой способ, см. https://allurereport.org/docs/install/
 npm install -g allure-commandline --save-dev
 ```
